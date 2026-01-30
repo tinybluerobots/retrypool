@@ -43,6 +43,15 @@ go test -run TestIsTransient -v
 - Context cancellation respected during waits
 - Defaults: 3 retries, 100ms base delay
 
+### Write Safety Limitation
+
+This library is designed primarily for **read operations**. While `pgconn.SafeToRetry()` prevents retrying queries already sent to the server, edge cases exist where a write succeeds but the connection fails before client confirmation.
+
+**Safe:** SELECT queries, idempotent writes, writes with unique constraints
+**Caution:** Non-idempotent INSERTs, incremental updates (`balance = balance + 100`)
+
+For critical non-idempotent writes, use `rp.Pool()` directly or wrap in a transaction.
+
 ### Usage Pattern
 
 ```go
