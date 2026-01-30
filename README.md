@@ -72,6 +72,22 @@ For operations that don't need retry (transactions, batch operations):
 rp.Pool().BeginTx(ctx, pgx.TxOptions{})
 ```
 
+## ⚠️ Write Query Safety
+
+This library is designed primarily for **read operations**. While it uses `pgconn.SafeToRetry()` to avoid retrying queries that were already sent to the server, there are edge cases where a write operation may succeed on the server but the connection fails before the client receives confirmation.
+
+**Safe to use with:**
+- `SELECT` queries (always safe)
+- Idempotent writes: `UPDATE users SET name = 'value' WHERE id = 1`
+- Writes with unique constraints that prevent duplicates
+
+**Use caution with:**
+- Non-idempotent `INSERT` statements without unique constraints
+- Incremental updates: `UPDATE accounts SET balance = balance + 100`
+- Any operation where duplicate execution would cause incorrect results
+
+For non-idempotent writes in critical paths, consider using the underlying pool directly via `rp.Pool()` or wrapping the operation in a transaction with appropriate isolation.
+
 ## What Gets Retried
 
 The library retries errors that are safe to retry without risking duplicate operations:
@@ -99,4 +115,4 @@ The library retries errors that are safe to retry without risking duplicate oper
 
 ## License
 
-MIT
+[Unlicense](https://unlicense.org) — public domain

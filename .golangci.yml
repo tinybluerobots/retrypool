@@ -10,7 +10,7 @@ linters:
     - copyloopvar
     - decorder
     - dogsled
-    # - err113
+    - err113
     - exhaustive
     - fatcontext
     - gocheckcompilerdirectives
@@ -40,7 +40,20 @@ linters:
     - wastedassign
     - wsl_v5
 
+  exclusions:
+    rules:
+      # Allow dynamic errors in tests (needed for error message pattern testing)
+      - linters:
+          - err113
+        path: _test\.go$
+
   settings:
+    goconst:
+      ignore-string-values:
+        - 'true'
+        - 'false'
     gomoddirectives:
       go-version-pattern: '1\.\d+(\.0)?$'
       replace-local: true
+      replace-allow-list:
+        - google.golang.org/genproto

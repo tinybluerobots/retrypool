@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestIsTransient(t *testing.T) {
@@ -107,35 +109,27 @@ func TestIsTransient(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := IsTransient(tt.err)
-			if result != tt.expected {
-				t.Errorf("IsTransient(%v) = %v, want %v", tt.err, result, tt.expected)
-			}
+			assert.Equal(t, tt.expected, result, "IsTransient(%v)", tt.err)
 		})
 	}
 }
 
 func TestIsTransient_WrappedErrors(t *testing.T) {
-	// Test that wrapped errors are properly detected
 	wrapped := errors.Join(
 		errors.New("outer error"),
 		syscall.ECONNREFUSED,
 	)
 
-	if !IsTransient(wrapped) {
-		t.Error("IsTransient should return true for wrapped ECONNREFUSED")
-	}
+	assert.True(t, IsTransient(wrapped), "wrapped ECONNREFUSED should be transient")
 }
 
 func TestIsTransient_NetError(t *testing.T) {
-	// Create a timeout error
 	timeoutErr := &timeoutNetError{}
 
-	if !IsTransient(timeoutErr) {
-		t.Error("IsTransient should return true for timeout net.Error")
-	}
+	assert.True(t, IsTransient(timeoutErr), "timeout net.Error should be transient")
 }
 
-// timeoutNetError implements net.Error for testing
+// timeoutNetError implements net.Error for testing.
 type timeoutNetError struct{}
 
 func (e *timeoutNetError) Error() string   { return "timeout" }
@@ -145,18 +139,14 @@ func (e *timeoutNetError) Temporary() bool { return true }
 var _ net.Error = (*timeoutNetError)(nil)
 
 func TestWait(t *testing.T) {
-	// Test that wait respects context cancellation
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // Cancel immediately
+	cancel()
 
 	err := wait(ctx, 100*time.Millisecond, 0)
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("wait should return context.Canceled, got %v", err)
-	}
+	assert.ErrorIs(t, err, context.Canceled)
 }
 
 func TestWait_ExponentialBackoff(t *testing.T) {
-	// Test that wait actually waits (with some tolerance)
 	ctx := context.Background()
 	baseDelay := 10 * time.Millisecond
 
@@ -164,32 +154,18 @@ func TestWait_ExponentialBackoff(t *testing.T) {
 	err := wait(ctx, baseDelay, 0)
 	elapsed := time.Since(start)
 
-	if err != nil {
-		t.Fatalf("wait returned unexpected error: %v", err)
-	}
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, elapsed, baseDelay, "attempt 0 should wait at least baseDelay")
 
-	// Should wait at least baseDelay
-	if elapsed < baseDelay {
-		t.Errorf("wait elapsed %v, want at least %v", elapsed, baseDelay)
-	}
-
-	// Second attempt should wait ~2x base
 	start = time.Now()
 	err = wait(ctx, baseDelay, 1)
 	elapsed = time.Since(start)
 
-	if err != nil {
-		t.Fatalf("wait returned unexpected error: %v", err)
-	}
-
-	// Should wait at least 2x baseDelay
-	if elapsed < 2*baseDelay {
-		t.Errorf("wait (attempt 1) elapsed %v, want at least %v", elapsed, 2*baseDelay)
-	}
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, elapsed, 2*baseDelay, "attempt 1 should wait at least 2x baseDelay")
 }
 
 func TestWait_MaxDelay(t *testing.T) {
-	// Test that wait is capped at 5 seconds
 	ctx := context.Background()
 
 	start := time.Now()
@@ -197,12 +173,7 @@ func TestWait_MaxDelay(t *testing.T) {
 	err := wait(ctx, time.Second, 10)
 	elapsed := time.Since(start)
 
-	if err != nil {
-		t.Fatalf("wait returned unexpected error: %v", err)
-	}
-
+	require.NoError(t, err)
 	// Should be capped at ~5 seconds (plus jitter, so allow up to 7s)
-	if elapsed > 7*time.Second {
-		t.Errorf("wait elapsed %v, want at most ~5s", elapsed)
-	}
+	assert.LessOrEqual(t, elapsed, 7*time.Second, "wait should be capped at ~5s")
 }

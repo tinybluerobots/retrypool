@@ -96,6 +96,11 @@ func (p *Pool) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, er
 			return rows, err
 		}
 
+		// Close rows from failed attempt to release the connection back to the pool
+		if rows != nil {
+			rows.Close()
+		}
+
 		if attempt < p.maxRetries-1 {
 			if waitErr := wait(ctx, p.baseDelay, attempt); waitErr != nil {
 				return rows, err

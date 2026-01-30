@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -114,11 +113,6 @@ func (r *retryRow) Scan(dest ...any) error {
 			return err
 		}
 
-		// Don't retry pgx.ErrNoRows - it's not transient
-		if errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-
 		if attempt < r.maxRetries-1 {
 			if waitErr := wait(r.ctx, r.baseDelay, attempt); waitErr != nil {
 				return err
@@ -144,10 +138,13 @@ func wait(ctx context.Context, baseDelay time.Duration, attempt int) error {
 		delay = 5 * time.Second
 	}
 
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(delay):
+	case <-timer.C:
 		return nil
 	}
 }
