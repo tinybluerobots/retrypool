@@ -1,0 +1,23 @@
+[tools]
+go = "latest"
+golangci-lint = "latest"
+gotestsum = "latest"
+
+[tasks.all]
+depends = ["format", "lint", "test"]
+
+[tasks.lint]
+depends = "format"
+run = "golangci-lint run --fix"
+
+[tasks.test]
+run = "gotestsum --rerun-fails"
+
+[tasks.format]
+run = "go fmt ./..."
+
+[tasks.tidy]
+run = """
+go get -u ./...
+go mod tidy
+"""
