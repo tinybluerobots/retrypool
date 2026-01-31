@@ -138,3 +138,9 @@ func (p *Pool) Close() {
 func (p *Pool) Ping(ctx context.Context) error {
 	return p.pool.Ping(ctx)
 }
+
+// CopyFrom delegates to the underlying pool. No retry since CopyFrom is typically
+// used within transactions where the whole transaction would be retried.
+func (p *Pool) CopyFrom(ctx context.Context, tableName pgx.Identifier, columnNames []string, rowSrc pgx.CopyFromSource) (int64, error) {
+	return p.pool.CopyFrom(ctx, tableName, columnNames, rowSrc)
+}
